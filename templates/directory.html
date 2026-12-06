@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Department Directory — WAYSAATHI{% endblock %}
+
+{% block content %}
+{% if not hospital %}
+  <div class="card">
+    <h1>No Active Hospital Configured</h1>
+    <p>Run <code>python manage.py seed_demo_hospital</code> to load departments.</p>
+  </div>
+{% else %}
+  <section aria-labelledby="dir-heading">
+    <h1 id="dir-heading">Hospital Department Directory</h1>
+    <p>Browse all hospital departments and facilities across floors, check accessibility and hours, and launch indoor navigation directly.</p>
+
+    <div class="card" style="margin-bottom: 1.25rem;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem;">
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="dir-search">Search Department</label>
+          <input id="dir-search" type="search" class="input-control" placeholder="Type name, code, or service...">
+        </div>
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="dir-category">Category</label>
+          <select id="dir-category" class="select-control">
+            <option value="">All Categories</option>
+            {% for val, label in categories %}
+              <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="dir-floor">Floor</label>
+          <select id="dir-floor" class="select-control">
+            <option value="">All Floors</option>
+            {% for floor in floors %}
+              <option value="{{ floor.pk }}">Floor {{ floor.floor_number }} — {{ floor.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="dir-status" aria-live="polite" style="margin-bottom: 0.75rem; font-weight: 600;">
+      Showing {{ departments|length }} department(s)
+    </div>
+
+    <div id="dir-grid" class="quick-grid" data-hospital-id="{{ hospital.pk }}">
+      {% for dept in departments %}
+        <article class="card dept-card">
+          <div>
+            <div class="dept-meta">
+              <span class="badge">{{ dept.get_category_display }}</span>
+              {% if dept.is_emergency %}
+                <span class="badge badge-emergency">Emergency</span>
+              {% endif %}
+              {% if dept.primary_location and dept.primary_location.is_wheelchair_accessible %}
+                <span class="badge badge-accessible">Wheelchair Accessible</span>
+              {% endif %}
+            </div>
+            <h2 style="font-size: 1.25rem; margin-top: 0.6rem; margin-bottom: 0.25rem;">{{ dept.name }}</h2>
+            <p style="margin: 0 0 0.5rem; font-size: 0.95rem; color: var(--text-navy-muted);">{{ dept.description }}</p>
+            <p style="margin: 0; font-size: 0.9rem;">
+              <strong>Hours:</strong> {{ dept.opening_hours }}<br>
+              <strong>Location:</strong>
+              {% if dept.primary_location %}
+                Floor {{ dept.primary_location.floor.floor_number }} ({{ dept.primary_location.floor.name }}) — {{ dept.primary_location.code }}
+              {% else %}
+                Not yet mapped
+              {% endif %}
+            </p>
+          </div>
+          {% if dept.primary_location %}
+            <a class="btn {% if dept.is_emergency %}btn-emergency{% else %}btn-primary{% endif %}" href="{% url 'core:navigate' %}?dest_dept={{ dept.pk }}">
+              Navigate Here
+            </a>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/directory.js' %}"></script>
+{% endblock %}

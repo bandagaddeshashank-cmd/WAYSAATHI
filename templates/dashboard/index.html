@@ -1,0 +1,342 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Administrator Dashboard — WAYSAATHI{% endblock %}
+
+{% block content %}
+{% if not hospital %}
+  <div class="card">
+    <h1>No Active Hospital Configured</h1>
+    <p>Run <code>python manage.py seed_demo_hospital</code> to initialize a hospital layout.</p>
+  </div>
+{% else %}
+  <div id="admin-dashboard-root" data-hospital-id="{{ hospital.pk }}">
+    <div class="card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; border-color: var(--border-strong); background: var(--bg-surface);">
+      <div>
+        <h1 style="margin-bottom: 0.25rem;">Hospital Staff &amp; Administrator Dashboard</h1>
+        <p style="margin: 0; color: var(--text-navy-muted);">
+          Signed in as <strong>{{ request.user.username }}</strong> ({{ request.user.get_role_display }}).
+          <small style="display: block;">Security notice: refreshing this page requires re-authentication.</small>
+        </p>
+      </div>
+      <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+        {% if perms_ctx.can_verify_layout %}
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <label class="field-label" for="admin-data-status" style="margin: 0;">Layout Verification:</label>
+            <select id="admin-data-status" class="select-control" style="width: auto;">
+              {% for val, label in data_statuses %}
+                <option value="{{ val }}" {% if hospital.data_status == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        {% else %}
+          <span class="badge">Verification Status: {{ hospital.get_data_status_display }} (Admin Only)</span>
+        {% endif %}
+
+        <form id="admin-logout-form" method="post" action="{% url 'accounts:logout' %}" style="margin: 0;">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{% url 'dashboard:verify' %}">
+          <button id="admin-logout-btn" type="submit" class="btn btn-primary" style="background: var(--bg-surface); color: var(--brand-primary); border: 1.5px solid var(--brand-primary);">
+            Logout
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div id="admin-alert" class="alert" role="status" hidden></div>
+
+    {% if perms_ctx.can_view_health %}
+    <!-- Graph Health Card -->
+    <section class="card" style="margin-bottom: 1.25rem;" aria-labelledby="health-heading">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+        <h2 id="health-heading" style="margin: 0;">Navigation Graph Health Check</h2>
+        <button id="refresh-health-btn" type="button" class="btn btn-secondary">Re-run Graph Check</button>
+      </div>
+      <div id="health-summary">
+        {% if health.healthy %}
+          <div class="alert alert-accessible" style="margin-bottom: 0;">
+            <strong>Healthy Graph:</strong> {{ health.total_active_nodes }} active nodes and {{ health.total_active_departments }} active departments are all reachable (including wheelchair paths) from <code>{{ health.anchor_location }}</code>.
+          </div>
+        {% else %}
+          <div class="alert alert-emergency" style="margin-bottom: 0;">
+            <strong>{{ health.issues_count }} Layout Issue(s) Detected:</strong>
+            {% if not health.has_emergency_department %}Missing active Emergency Department location. {% endif %}
+            {% if health.unmapped_departments %}Unmapped departments: {{ health.unmapped_departments|length }}. {% endif %}
+            {% if health.isolated_nodes %}Isolated/unreachable nodes: {{ health.isolated_nodes|length }}. {% endif %}
+            {% if health.wheelchair_unreachable_departments %}Departments unreachable by wheelchair: {{ health.wheelchair_unreachable_departments|length }}.{% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; align-items: start; margin-bottom: 1.25rem;">
+      {% if perms_ctx.can_add_department %}
+      <!-- Add Department Card -->
+      <section class="card" aria-labelledby="add-dept-heading">
+        <h2 id="add-dept-heading">Add Department / Facility</h2>
+        <form id="admin-dept-form">
+          <div class="field-group">
+            <label class="field-label" for="dept-name">Department Name</label>
+            <input id="dept-name" type="text" class="input-control" required placeholder="e.g. Cardiology">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div class="field-group">
+              <label class="field-label" for="dept-code">Code</label>
+              <input id="dept-code" type="text" class="input-control" required placeholder="e.g. CARDIO">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="dept-category">Category</label>
+              <select id="dept-category" class="select-control">
+                {% for val, label in department_categories %}
+                  <option value="{{ val }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="dept-hours">Opening Hours</label>
+            <input id="dept-hours" type="text" class="input-control" value="09:00 AM - 05:00 PM">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="dept-location">Mapped Graph Location</label>
+            <select id="dept-location" class="select-control">
+              <option value="">-- Select Location --</option>
+              {% for loc in locations %}
+                <option value="{{ loc.pk }}">F{{ loc.floor.floor_number }} — {{ loc.code }} ({{ loc.name }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="dept-desc">Description</label>
+            <input id="dept-desc" type="text" class="input-control" placeholder="Short description for directory">
+          </div>
+          <label style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem;">
+            <input id="dept-is-emergency" type="checkbox">
+            <span>Mark as Emergency Department</span>
+          </label>
+          <button type="submit" class="btn btn-primary" style="width: 100%;">Create Department</button>
+        </form>
+      </section>
+      {% endif %}
+
+      {% if perms_ctx.can_add_location %}
+      <!-- Add Location Card with SVG Picker -->
+      <section class="card" aria-labelledby="add-loc-heading">
+        <h2 id="add-loc-heading">Add Map Location / Node</h2>
+        <form id="admin-loc-form">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div class="field-group">
+              <label class="field-label" for="loc-floor">Floor</label>
+              <select id="loc-floor" class="select-control">
+                {% for floor in floors %}
+                  <option value="{{ floor.pk }}">Floor {{ floor.floor_number }} — {{ floor.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="loc-type">Node Type</label>
+              <select id="loc-type" class="select-control">
+                {% for val, label in location_types %}
+                  <option value="{{ val }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div class="field-group">
+              <label class="field-label" for="loc-code">Unique Code</label>
+              <input id="loc-code" type="text" class="input-control" required placeholder="e.g. F1-CARDIO">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="loc-name">Display Name</label>
+              <input id="loc-name" type="text" class="input-control" required placeholder="e.g. Cardiology Wing">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div class="field-group">
+              <label class="field-label" for="loc-x">SVG X (Click map below)</label>
+              <input id="loc-x" type="number" step="1" min="0" max="1000" class="input-control" required value="350">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="loc-y">SVG Y (Click map below)</label>
+              <input id="loc-y" type="number" step="1" min="0" max="650" class="input-control" required value="320">
+            </div>
+          </div>
+          <label style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem;">
+            <input id="loc-accessible" type="checkbox" checked>
+            <span>Wheelchair Accessible Node</span>
+          </label>
+          <button type="submit" class="btn btn-primary" style="width: 100%;">Create Location</button>
+        </form>
+
+        <div class="svg-map-frame" style="margin-top: 1rem;">
+          <svg id="admin-picker-svg" viewBox="0 0 1000 650" role="img" aria-label="Click anywhere on floor map to pick coordinates"></svg>
+        </div>
+      </section>
+      {% endif %}
+    </div>
+
+    {% if perms_ctx.can_manage_floors %}
+    <!-- Add Floor Card -->
+    <section class="card" style="margin-bottom: 1.25rem;" aria-labelledby="add-floor-heading">
+      <h2 id="add-floor-heading">Manage Hospital Floors ({{ floors|length }})</h2>
+      <form id="admin-floor-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem; align-items: end;">
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="floor-num">Floor Number</label>
+          <input id="floor-num" type="number" class="input-control" required placeholder="e.g. 3 or -1">
+        </div>
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="floor-name">Floor Name</label>
+          <input id="floor-name" type="text" class="input-control" required placeholder="e.g. Third Floor">
+        </div>
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="floor-width">SVG Width</label>
+          <input id="floor-width" type="number" min="200" class="input-control" required value="1000">
+        </div>
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="floor-height">SVG Height</label>
+          <input id="floor-height" type="number" min="200" class="input-control" required value="650">
+        </div>
+        <button type="submit" class="btn btn-primary">Add Floor</button>
+      </form>
+    </section>
+    {% endif %}
+
+    {% if perms_ctx.can_add_connection %}
+    <!-- Add Connection Card -->
+    <section class="card" style="margin-bottom: 1.25rem;" aria-labelledby="add-conn-heading">
+      <h2 id="add-conn-heading">Connect Locations (Graph Edge)</h2>
+      <form id="admin-conn-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end;">
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="conn-source">Source</label>
+          <select id="conn-source" class="select-control" required>
+            {% for loc in locations %}
+              <option value="{{ loc.pk }}">F{{ loc.floor.floor_number }} — {{ loc.code }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="conn-dest">Destination</label>
+          <select id="conn-dest" class="select-control" required>
+            {% for loc in locations %}
+              <option value="{{ loc.pk }}">F{{ loc.floor.floor_number }} — {{ loc.code }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="conn-dist">Distance (m)</label>
+          <input id="conn-dist" type="number" step="0.5" min="0.5" class="input-control" required value="10">
+        </div>
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="conn-type">Type</label>
+          <select id="conn-type" class="select-control">
+            {% for val, label in connection_types %}
+              <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <label style="display: flex; align-items: center; gap: 0.4rem; min-height: 46px;">
+          <input id="conn-accessible" type="checkbox" checked>
+          <span>Wheelchair OK</span>
+        </label>
+        <button type="submit" class="btn btn-primary">Add Connection</button>
+      </form>
+    </section>
+    {% endif %}
+
+    <!-- Existing Departments & QR Table -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin-bottom: 1.25rem;">
+      {% if perms_ctx.can_view_departments %}
+      <section class="card">
+        <h2>Departments (<span id="dept-count">{{ departments|length }}</span>)</h2>
+        <div style="overflow-x: auto;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.92rem;">
+            <thead>
+              <tr style="text-align: left; border-bottom: 2px solid var(--border-soft);">
+                <th style="padding: 0.5rem;">Name</th>
+                <th style="padding: 0.5rem;">Location</th>
+                <th style="padding: 0.5rem;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="dept-table-body">
+              {% for d in departments %}
+                <tr style="border-bottom: 1px solid var(--border-soft);">
+                  <td style="padding: 0.5rem;"><strong>{{ d.name }}</strong> ({{ d.code }})</td>
+                  <td style="padding: 0.5rem;">{% if d.primary_location %}{{ d.primary_location.code }}{% else %}Unmapped{% endif %}</td>
+                  <td style="padding: 0.5rem;">{% if d.is_active %}Active{% else %}Inactive{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {% endif %}
+
+      {% if perms_ctx.can_view_locations %}
+      <section class="card">
+        <h2>QR Tokens (<span id="loc-count">{{ locations|length }}</span> Locations)</h2>
+        <div style="max-height: 320px; overflow-y: auto;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+            <thead>
+              <tr style="text-align: left; border-bottom: 2px solid var(--border-soft);">
+                <th style="padding: 0.45rem;">Location</th>
+                <th style="padding: 0.45rem;">QR Token</th>
+                <th style="padding: 0.45rem;">Test Link</th>
+              </tr>
+            </thead>
+            <tbody id="qr-table-body">
+              {% for loc in locations %}
+                <tr style="border-bottom: 1px solid var(--border-soft);">
+                  <td style="padding: 0.45rem;">F{{ loc.floor.floor_number }}: {{ loc.name }}</td>
+                  <td style="padding: 0.45rem;"><code>{{ loc.qr_token }}</code></td>
+                  <td style="padding: 0.45rem;"><a href="{% url 'core:navigate' %}?qr={{ loc.qr_token }}">Open</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {% endif %}
+    </div>
+
+    {% if perms_ctx.can_view_feedback or perms_ctx.can_change_feedback %}
+    <!-- Visitor Feedback Triage -->
+    <section class="card">
+      <h2>Visitor Feedback ({{ feedback_list|length }})</h2>
+      {% if not feedback_list %}
+        <p>No feedback entries submitted yet.</p>
+      {% else %}
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          {% for fb in feedback_list %}
+            <div class="card" style="box-shadow: none; padding: 0.9rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                <div>
+                  <strong>{{ fb.get_category_display }}</strong> • Rating: {{ fb.rating }}/5
+                  {% if fb.related_location %}• Near {{ fb.related_location.name }}{% endif %}
+                  <p style="margin: 0.3rem 0 0;">{{ fb.message }}</p>
+                </div>
+                {% if perms_ctx.can_change_feedback %}
+                <select class="select-control fb-status-select" data-fb-id="{{ fb.pk }}" style="width: auto; min-height: 40px;">
+                  {% for val, label in feedback_statuses %}
+                    <option value="{{ val }}" {% if fb.status == val %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                {% else %}
+                  <span class="badge">{{ fb.get_status_display }}</span>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/map_svg.js' %}"></script>
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}

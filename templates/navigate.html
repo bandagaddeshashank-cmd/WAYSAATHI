@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Interactive Floor Map & Navigation — WAYSAATHI{% endblock %}
+
+{% block content %}
+{% if not hospital %}
+  <div class="card">
+    <h1>No Active Hospital Configured</h1>
+    <p>Run <code>python manage.py seed_demo_hospital</code> to load hospital map data.</p>
+  </div>
+{% else %}
+  <div
+    id="navigator-root"
+    data-hospital-id="{{ hospital.pk }}"
+    data-initial-start="{{ initial_start_id }}"
+    data-initial-dest-dept="{{ initial_dest_dept_id }}"
+    data-initial-dest-loc="{{ initial_dest_loc_id }}"
+    data-initial-wheelchair="{{ initial_wheelchair|yesno:'true,false' }}"
+    data-initial-emergency="{{ initial_emergency|yesno:'true,false' }}"
+    data-initial-voice="{{ initial_voice_enabled|yesno:'true,false' }}"
+  >
+    {% if hospital.data_status == 'DEMO' %}
+      <div class="alert alert-demo" role="note">
+        <strong>Demonstration Map Active:</strong> Routes and floor layouts shown below are configurable demonstration data, not verified physical hospital blueprints.
+      </div>
+    {% endif %}
+
+    <div class="nav-workspace">
+      <!-- Left Control & Instruction Sidebar -->
+      <aside class="card nav-controls-card" aria-label="Route planning controls">
+        <h1 style="font-size: 1.45rem; margin-bottom: 0.75rem;">Plan Indoor Route</h1>
+
+        <div class="field-group">
+          <label class="field-label" for="nav-start-select">Start Location</label>
+          <select id="nav-start-select" class="select-control">
+            {% for loc in locations %}
+              <option value="{{ loc.pk }}" {% if initial_start_id == loc.pk|stringformat:'s' %}selected{% endif %}>
+                F{{ loc.floor.floor_number }} ({{ loc.floor.name }}) — {{ loc.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="nav-qr-input">Or Enter Wall QR Code</label>
+          <div class="qr-row">
+            <input id="nav-qr-input" type="text" class="input-control" placeholder="WS-DEMO-MAIN" value="{{ qr_token }}">
+            <button id="nav-qr-btn" type="button" class="btn btn-secondary">Apply</button>
+          </div>
+          <small id="nav-qr-feedback" aria-live="polite"></small>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="nav-dest-dept-select">Destination Department</label>
+          <select id="nav-dest-dept-select" class="select-control">
+            <option value="">-- Choose a Department --</option>
+            {% for dept in departments %}
+              <option value="{{ dept.pk }}" data-location-id="{{ dept.primary_location_id|default:'' }}" {% if initial_dest_dept_id == dept.pk|stringformat:'s' %}selected{% endif %}>
+                {{ dept.name }}{% if dept.primary_location %} (F{{ dept.primary_location.floor.floor_number }}){% endif %}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <label class="toggle-card" for="nav-wheelchair-toggle">
+          <span>
+            <strong>Wheelchair-Accessible</strong><br>
+            <small>No stairs; elevators &amp; ramps only</small>
+          </span>
+          <input id="nav-wheelchair-toggle" type="checkbox" {% if initial_wheelchair %}checked{% endif %}>
+        </label>
+
+        <div style="display: grid; grid-template-columns: 1fr; gap: 0.6rem;">
+          <button id="nav-calculate-btn" type="button" class="btn btn-primary">Calculate Route</button>
+          <button id="nav-emergency-btn" type="button" class="btn btn-emergency">Emergency Route (Nearest/Fastest)</button>
+        </div>
+
+        <div class="field-group" style="margin-top: 1rem; margin-bottom: 0;">
+          <label class="field-label" for="nav-map-click-mode">Clicking a Marker on the SVG Map Sets:</label>
+          <select id="nav-map-click-mode" class="select-control">
+            <option value="destination">Destination Location</option>
+            <option value="start">Starting Location</option>
+          </select>
+        </div>
+      </aside>
+
+      <!-- Main Map & Instructions Area -->
+      <section aria-label="Interactive floor map and navigation instructions">
+        <div class="card" style="margin-bottom: 1.25rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+            <h2 style="margin: 0;">Interactive Multi-Floor Map</h2>
+            <div id="floor-tabs" class="floor-tabs" role="tablist" aria-label="Hospital floors">
+              {% for floor in floors %}
+                <button
+                  type="button"
+                  role="tab"
+                  class="floor-tab"
+                  data-floor-id="{{ floor.pk }}"
+                  data-floor-number="{{ floor.floor_number }}"
+                  aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"
+                >
+                  Floor {{ floor.floor_number }}: {{ floor.name }}
+                </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div id="route-error-banner" class="alert alert-emergency" role="alert" hidden></div>
+          <div id="route-safety-banner" class="alert alert-emergency" role="note" hidden></div>
+
+          <div class="svg-map-frame">
+            <svg id="hospital-svg-map" viewBox="0 0 1000 650" role="img" aria-label="Interactive hospital floor plan"></svg>
+            <div class="map-legend">
+              <span class="legend-item"><span class="legend-dot" style="background: #197a4b;"></span> Start / Accessible</span>
+              <span class="legend-item"><span class="legend-dot" style="background: #b91c1c;"></span> Destination / Emergency</span>
+              <span class="legend-item"><span class="legend-dot" style="background: #175aa6;"></span> Department / Route</span>
+              <span class="legend-item"><span class="legend-dot" style="background: #0f766e;"></span> Elevator / Ramp</span>
+              <span class="legend-item"><span class="legend-dot" style="background: #64748b;"></span> Stairs (Non-Wheelchair)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Route Summary & Turn-by-Turn Panel -->
+        <div id="route-results-card" class="card" hidden>
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem;">
+            <h2 id="route-summary-heading" style="margin: 0;">Route Guidance</h2>
+            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+              <span id="route-mode-badge" class="badge"></span>
+              <button id="save-favourite-btn" type="button" class="btn btn-secondary" style="min-height: 40px; padding: 0.35rem 0.8rem;" hidden>
+                Save Department
+              </button>
+            </div>
+          </div>
+
+          <div class="route-metrics">
+            <div class="metric-box">
+              <span id="metric-distance" class="metric-val">--</span>
+              <span class="metric-label">Total Distance</span>
+            </div>
+            <div class="metric-box">
+              <span id="metric-time" class="metric-val">--</span>
+              <span class="metric-label">Estimated Time</span>
+            </div>
+            <div class="metric-box">
+              <span id="metric-floors" class="metric-val">--</span>
+              <span class="metric-label">Floors Traversed</span>
+            </div>
+          </div>
+
+          <div id="voice-controls-slot"></div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
+            <h3 style="margin: 0;">Step-by-Step Instructions</h3>
+            <div style="display: flex; gap: 0.45rem;">
+              <button id="step-prev-btn" type="button" class="btn btn-secondary">Previous</button>
+              <button id="step-next-btn" type="button" class="btn btn-primary">Next Step</button>
+            </div>
+          </div>
+
+          <div id="step-live-region" class="sr-only" aria-live="polite"></div>
+          <ol id="route-steps-list" class="steps-list"></ol>
+        </div>
+      </section>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/map_svg.js' %}"></script>
+<script src="{% static 'js/voice.js' %}"></script>
+<script src="{% static 'js/navigate.js' %}"></script>
+{% endblock %}

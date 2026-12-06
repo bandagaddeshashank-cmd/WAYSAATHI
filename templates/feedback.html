@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}User Feedback — WAYSAATHI{% endblock %}
+
+{% block content %}
+<div style="max-width: 680px; margin: 0 auto;">
+  <div class="card">
+    <h1>Share Wayfinding &amp; Accessibility Feedback</h1>
+    <p>Help hospital staff keep floor maps, corridor status, wheelchair ramps, and directions accurate.</p>
+
+    {% if not hospital %}
+      <p>No active hospital is configured yet.</p>
+    {% else %}
+      <div id="feedback-alert" class="alert" role="status" hidden></div>
+
+      <form id="feedback-form" data-hospital-id="{{ hospital.pk }}">
+        <div class="field-group">
+          <label class="field-label" for="fb-category">Feedback Category</label>
+          <select id="fb-category" class="select-control" required>
+            {% for val, label in categories %}
+              <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="fb-rating">Overall Experience Rating (1–5)</label>
+          <select id="fb-rating" class="select-control" required>
+            <option value="5" selected>5 — Very Easy &amp; Clear</option>
+            <option value="4">4 — Good</option>
+            <option value="3">3 — Acceptable</option>
+            <option value="2">2 — Confusing</option>
+            <option value="1">1 — Route or Map Issue</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="fb-location">Related Location (Optional)</label>
+          <select id="fb-location" class="select-control">
+            <option value="">General / Not location-specific</option>
+            {% for loc in locations %}
+              <option value="{{ loc.pk }}">Floor {{ loc.floor.floor_number }} ({{ loc.floor.name }}) — {{ loc.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="fb-message">Your Message</label>
+          <textarea id="fb-message" rows="4" class="textarea-control" required placeholder="Describe any unclear signage, blocked elevator/corridor, or suggestion..."></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Submit Feedback</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/feedback.js' %}"></script>
+{% endblock %}

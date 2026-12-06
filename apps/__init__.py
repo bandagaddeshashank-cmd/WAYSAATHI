@@ -1,0 +1,1 @@
+"""WAYSAATHI Django applications package."""

@@ -1,0 +1,49 @@
+:root {
+  /* Surfaces */
+  --bg-page: #f4f8fd;
+  --bg-surface: #ffffff;
+  --bg-surface-soft: #eaf2fb;
+  --bg-surface-hover: #dfecfa;
+
+  /* Typography */
+  --text-navy: #0b2545;
+  --text-navy-muted: #345276;
+  --text-inverse: #ffffff;
+
+  /* Brand & Borders */
+  --brand-primary: #175aa6;
+  --brand-primary-hover: #104582;
+  --border-soft: #cfe0f3;
+  --border-strong: #9ab9de;
+
+  /* Accessibility (Medical Green) */
+  --access-green: #197a4b;
+  --access-green-bg: #e7f6ee;
+  --access-green-border: #9fd6b9;
+
+  /* Emergency (Reserved strictly for emergency navigation & warnings) */
+  --emergency-red: #b91c1c;
+  --emergency-red-hover: #991b1b;
+  --emergency-red-bg: #fef2f2;
+  --emergency-red-border: #fca5a5;
+
+  /* Demo / Info Banner */
+  --info-amber-bg: #fffbeb;
+  --info-amber-border: #fcd34d;
+  --info-amber-text: #78350f;
+
+  /* Typography Scale */
+  --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+  --text-sm: 0.92rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.55rem;
+  --text-2xl: 2rem;
+
+  /* Radius & Shadows */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-card: 0 2px 10px rgba(11, 37, 69, 0.06);
+  --focus-ring: 0 0 0 3px rgba(23, 90, 166, 0.38);
+}

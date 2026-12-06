@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Sign In — WAYSAATHI{% endblock %}
+
+{% block content %}
+<div style="max-width: 480px; margin: 1.5rem auto;">
+  <div class="card">
+    <h1>Sign In to WAYSAATHI</h1>
+    <p>Sign in with your username or email to access your saved hospital departments, search history, and accessibility preferences.</p>
+
+    {% if messages %}
+      {% for msg in messages %}
+        <div class="alert {% if msg.tags == 'error' %}alert-emergency{% elif msg.tags == 'warning' %}alert-demo{% else %}alert-accessible{% endif %}" role="status">
+          {{ msg }}
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    {% if error %}
+      <div class="alert alert-emergency" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{% url 'accounts:login' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+
+      <div class="field-group">
+        <label class="field-label" for="id_username">Username or Email</label>
+        <input
+          id="id_username"
+          name="username"
+          type="text"
+          class="input-control"
+          required
+          value="{{ identifier }}"
+          placeholder="Enter username or email address"
+          autocomplete="username"
+        >
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="id_password">Password</label>
+        <div class="password-input-wrap">
+          <input
+            id="id_password"
+            name="password"
+            type="password"
+            class="input-control"
+            required
+            autocomplete="current-password"
+          >
+          <button
+            type="button"
+            class="password-toggle-btn"
+            data-password-toggle="id_password"
+            aria-label="Show password"
+          ></button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Sign In</button>
+    </form>
+
+    <p style="margin-top: 1rem; margin-bottom: 0; font-size: 0.95rem;">
+      New patient? <a href="{% url 'accounts:register' %}">Create a patient account</a>.
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/password_toggle.js' %}"></script>
+{% endblock %}

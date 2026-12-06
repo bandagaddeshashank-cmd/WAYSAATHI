@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Saved Favourites &amp; Search History — WAYSAATHI{% endblock %}
+
+{% block content %}
+<h1>Saved Departments &amp; Search History</h1>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; align-items: start;">
+  <!-- Favourites Panel -->
+  <section class="card" aria-labelledby="fav-heading">
+    <h2 id="fav-heading">Favourite Departments</h2>
+    {% if not request.user.is_authenticated %}
+      <p>Sign in to bookmark frequently visited hospital departments across visits.</p>
+      <a class="btn btn-primary" href="{% url 'accounts:login' %}?next={% url 'engagement:saved' %}">Sign In to Manage Favourites</a>
+    {% elif not favourites %}
+      <p>You have not saved any favourite departments yet. Visit the <a href="{% url 'core:directory' %}">Department Directory</a> or calculate a route to save one.</p>
+    {% else %}
+      <div id="fav-list" style="display: flex; flex-direction: column; gap: 0.75rem;">
+        {% for fav in favourites %}
+          <div class="card" style="box-shadow: none; padding: 0.9rem;" data-fav-id="{{ fav.pk }}">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <div>
+                <strong>{{ fav.department.name }}</strong>
+                {% if fav.department.primary_location %}
+                  <div style="font-size: 0.88rem; color: var(--text-navy-muted);">
+                    Floor {{ fav.department.primary_location.floor.floor_number }} ({{ fav.department.primary_location.floor.name }})
+                  </div>
+                {% endif %}
+              </div>
+              <div style="display: flex; gap: 0.45rem;">
+                <a class="btn btn-primary" style="min-height: 40px; padding: 0.35rem 0.8rem;" href="{% url 'core:navigate' %}?dest_dept={{ fav.department.pk }}">Navigate</a>
+                <button type="button" class="btn btn-secondary fav-remove-btn" data-fav-id="{{ fav.pk }}" style="min-height: 40px; padding: 0.35rem 0.8rem;">Remove</button>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- History Panel -->
+  <section class="card" aria-labelledby="hist-heading">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
+      <h2 id="hist-heading" style="margin: 0;">Recent Route Searches</h2>
+      {% if history %}
+        <button id="clear-history-btn" type="button" class="btn btn-secondary" style="min-height: 40px; padding: 0.35rem 0.8rem;">Clear History</button>
+      {% endif %}
+    </div>
+
+    <div id="history-list">
+      {% if not history %}
+        <p>No recent route searches in this session yet.</p>
+      {% else %}
+        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+          {% for item in history %}
+            <div class="card" style="box-shadow: none; padding: 0.85rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                <div>
+                  <strong>
+                    {% if item.start_location %}{{ item.start_location.name }}{% else %}Start{% endif %}
+                    →
+                    {% if item.destination_department %}
+                      {{ item.destination_department.name }}
+                    {% elif item.destination_location %}
+                      {{ item.destination_location.name }}
+                    {% else %}
+                      Destination
+                    {% endif %}
+                  </strong>
+                  <div style="font-size: 0.86rem; color: var(--text-navy-muted);">
+                    Mode: {{ item.get_route_mode_display }} • {{ item.created_at|date:"M d, H:i" }}
+                  </div>
+                </div>
+                {% if item.start_location and item.destination_department %}
+                  <a
+                    class="btn btn-primary"
+                    style="min-height: 40px; padding: 0.35rem 0.8rem;"
+                    href="{% url 'core:navigate' %}?start={{ item.start_location.pk }}&dest_dept={{ item.destination_department.pk }}{% if 'WHEELCHAIR' in item.route_mode %}&wheelchair=1{% endif %}{% if 'EMERGENCY' in item.route_mode %}&emergency=1{% endif %}"
+                  >
+                    Open Route
+                  </a>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/saved.js' %}"></script>
+{% endblock %}

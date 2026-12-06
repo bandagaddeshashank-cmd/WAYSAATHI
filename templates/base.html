@@ -1,0 +1,87 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}WAYSAATHI — Smart Hospital Indoor Navigation{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="{% url 'core:home' %}">
+        <span class="brand-mark" aria-hidden="true">W</span>
+        <span>
+          WAYSAATHI
+          <span class="brand-sub">Hospital Indoor Navigation &amp; Accessibility</span>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a class="nav-link" href="{% url 'core:home' %}" {% if active_nav == 'home' %}aria-current="page"{% endif %}>Home</a>
+        <a class="nav-link" href="{% url 'core:navigate' %}" {% if active_nav == 'navigate' %}aria-current="page"{% endif %}>Floor Map &amp; Route</a>
+        <a class="nav-link" href="{% url 'core:directory' %}" {% if active_nav == 'directory' %}aria-current="page"{% endif %}>Departments</a>
+        <a class="nav-link" href="{% url 'engagement:saved' %}" {% if active_nav == 'saved' %}aria-current="page"{% endif %}>Saved &amp; History</a>
+        <a class="nav-link" href="{% url 'engagement:feedback' %}" {% if active_nav == 'feedback' %}aria-current="page"{% endif %}>Feedback</a>
+        {% if request.user.is_authenticated and request.user.has_dashboard_access %}
+          <a class="nav-link" href="{% url 'dashboard:index' %}" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>Admin Dashboard</a>
+        {% endif %}
+        {% block extra_nav_links %}{% endblock %}
+        {% if request.user.is_authenticated %}
+          <form method="post" action="{% url 'accounts:logout' %}" style="display: inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-secondary" style="min-height: 40px; padding: 0.35rem 0.8rem; font-size: 0.92rem;">
+              Sign Out ({{ request.user.username }})
+            </button>
+          </form>
+        {% else %}
+          <a class="nav-link" href="{% url 'accounts:login' %}" {% if active_nav == 'login' %}aria-current="page"{% endif %}>Sign In</a>
+        {% endif %}
+      </nav>
+    </div>
+
+    {% if hospital %}
+    <div class="status-strip">
+      <div class="container status-strip-inner">
+        <div>
+          <strong>Active Hospital:</strong> {{ hospital.name }}
+        </div>
+        <div>
+          {% if hospital.data_status == 'VERIFIED' %}
+            <span class="badge badge-verified">Verified Hospital Layout</span>
+          {% else %}
+            <span class="badge badge-demo">Demonstration Layout Data — Not Verified Clinical Map</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </header>
+
+  <main id="main-content" class="site-main">
+    <div class="container">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>WAYSAATHI</strong> — Accessible Hospital Wayfinding Platform
+      </div>
+      <div>
+        Safety Notice: Always follow official hospital signage, emergency procedures, and staff instructions.
+      </div>
+    </div>
+  </footer>
+
+  <script src="{% static 'js/api.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

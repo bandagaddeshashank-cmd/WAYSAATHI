@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Administrator Verification — WAYSAATHI{% endblock %}
+
+{% block content %}
+<div style="max-width: 500px; margin: 1.75rem auto;">
+  <div class="card admin-verify-card">
+    <span class="admin-only-badge">ADMINISTRATOR ONLY</span>
+    <h1 style="margin-bottom: 0.25rem;">Administrator Verification</h1>
+    <p style="margin-top: 0; color: var(--text-navy-muted); font-weight: 600;">
+      Secure Hospital Management Access
+    </p>
+
+    {% if messages %}
+      {% for msg in messages %}
+        <div class="alert {% if msg.tags == 'error' %}alert-emergency{% elif msg.tags == 'warning' %}alert-demo{% else %}alert-accessible{% endif %}" role="status">
+          {{ msg }}
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    {% if error %}
+      <div class="alert alert-emergency" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{% url 'dashboard:verify' %}" autocomplete="off">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+
+      <div class="field-group">
+        <label class="field-label" for="admin_username">Administrator Username or Email</label>
+        <input
+          id="admin_username"
+          name="username"
+          type="text"
+          class="input-control"
+          required
+          value="{{ identifier }}"
+          placeholder="Enter administrator username or email"
+          autocomplete="username"
+        >
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="admin_password">Administrator Password</label>
+        <div class="password-input-wrap">
+          <input
+            id="admin_password"
+            name="password"
+            type="password"
+            class="input-control"
+            required
+            placeholder="Enter administrator password"
+            autocomplete="current-password"
+          >
+          <button
+            type="button"
+            class="password-toggle-btn"
+            data-password-toggle="admin_password"
+            aria-label="Show password"
+          ></button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%;">
+        Verify Administrator Identity
+      </button>
+    </form>
+
+    <p style="margin-top: 1rem; margin-bottom: 0; font-size: 0.92rem; color: var(--text-navy-muted);">
+      Authorized hospital personnel only. <a href="{% url 'core:home' %}">Return to public hospital navigation</a>.
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/password_toggle.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Home — WAYSAATHI Hospital Navigation{% endblock %}
+
+{% block content %}
+{% if not hospital %}
+  <div class="card">
+    <h1>No Active Hospital Configured</h1>
+    <p>Run <code>python manage.py seed_demo_hospital</code> to load the demonstration hospital layout.</p>
+  </div>
+{% else %}
+
+  {% if qr_token and qr_location %}
+    <div class="alert alert-accessible" role="status">
+      <strong>QR Location Identified:</strong> You are currently at <strong>{{ qr_location.name }}</strong>
+      (Floor {{ qr_location.floor.floor_number }} — {{ qr_location.floor.name }}).
+    </div>
+  {% elif qr_token and not qr_location %}
+    <div class="alert alert-emergency" role="alert">
+      <strong>QR Code Not Recognized:</strong> No active hospital location matched code <code>{{ qr_token }}</code>. Please select your current location manually below.
+    </div>
+  {% endif %}
+
+  <section class="hero-panel" aria-labelledby="hero-heading">
+    <div>
+      <h1 id="hero-heading">Where do you need to go inside the hospital?</h1>
+      <p>
+        Select your current location (or enter a wall QR code), choose your destination department,
+        and get clear step-by-step directions across all hospital floors.
+      </p>
+
+      <form id="home-route-form" action="{% url 'core:navigate' %}" method="get">
+        <div class="field-group">
+          <label class="field-label" for="home-start-select">1. Your Current Location</label>
+          <select id="home-start-select" name="start" class="select-control" required>
+            {% for loc in start_locations %}
+              <option value="{{ loc.pk }}" {% if qr_location and qr_location.pk == loc.pk %}selected{% elif not qr_location and loc.code == 'G-MAIN-ENT' %}selected{% endif %}>
+                Floor {{ loc.floor.floor_number }} ({{ loc.floor.name }}) — {{ loc.name }} [{{ loc.code }}]
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="home-qr-input">Or Identify Location by QR Code Token</label>
+          <div class="qr-row">
+            <input
+              id="home-qr-input"
+              type="text"
+              class="input-control"
+              placeholder="e.g. WS-DEMO-MAIN or WS-DEMO-RECEP"
+              value="{{ qr_token }}"
+            >
+            <button id="home-qr-btn" type="button" class="btn btn-secondary">Identify QR</button>
+          </div>
+          <small id="home-qr-status" aria-live="polite"></small>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="home-dest-select">2. Destination Department</label>
+          <select id="home-dest-select" name="dest_dept" class="select-control" required>
+            {% for dept in departments %}
+              <option value="{{ dept.pk }}">
+                {{ dept.name }}{% if dept.primary_location %} — Floor {{ dept.primary_location.floor.floor_number }} ({{ dept.primary_location.floor.name }}){% endif %}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <label class="toggle-card" for="home-wheelchair-check">
+          <span>
+            <strong>Wheelchair-Accessible Route</strong><br>
+            <small>Excludes stairs and uses elevators &amp; accessible ramps</small>
+          </span>
+          <input id="home-wheelchair-check" type="checkbox" name="wheelchair" value="1">
+        </label>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%;">
+          Find Shortest Route &amp; Open Map
+        </button>
+      </form>
+    </div>
+
+    <aside>
+      <div class="emergency-box">
+        <h2>Need Urgent Emergency Care?</h2>
+        <p>
+          Calculate the fastest route to the Emergency Department from your current location.
+        </p>
+        <p style="font-size: 0.92rem;">
+          <strong>Safety Reminder:</strong> Emergency navigation does not replace official hospital emergency procedures, signage, or medical staff instructions.
+        </p>
+        <button id="home-emergency-btn" type="button" class="btn btn-emergency" style="width: 100%;">
+          Navigate to Emergency Department
+        </button>
+      </div>
+
+      <div class="card" style="margin-top: 1rem;">
+        <h3>Quick QR Codes for Testing</h3>
+        <p style="margin-bottom: 0.5rem; font-size: 0.94rem;">
+          Use these demonstration QR tokens to simulate scanning a hospital wall sign:
+        </p>
+        <ul style="margin: 0; padding-left: 1.2rem; font-size: 0.92rem;">
+          <li><code>WS-DEMO-MAIN</code> — Main Entrance (Ground)</li>
+          <li><code>WS-DEMO-RECEP</code> — Reception Desk (Ground)</li>
+          <li><code>WS-DEMO-LAB</code> — Laboratory (Floor 1)</li>
+          <li><code>WS-DEMO-ICU</code> — ICU (Floor 2)</li>
+        </ul>
+      </div>
+    </aside>
+  </section>
+
+  <section style="margin-top: 2rem;" aria-labelledby="quick-dept-heading">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem;">
+      <h2 id="quick-dept-heading">Hospital Departments</h2>
+      <a href="{% url 'core:directory' %}" class="btn btn-secondary">View Full Directory</a>
+    </div>
+
+    <div class="field-group" style="max-width: 440px; margin-top: 0.75rem;">
+      <label class="field-label" for="home-dept-filter">Quick Filter Departments</label>
+      <input id="home-dept-filter" type="search" class="input-control" placeholder="Search OPD, ICU, Pharmacy, X-ray...">
+    </div>
+
+    <div id="home-dept-grid" class="quick-grid">
+      {% for dept in departments %}
+        <article class="card dept-card" data-dept-search="{{ dept.name|lower }} {{ dept.code|lower }} {{ dept.description|lower }}">
+          <div>
+            <div class="dept-meta">
+              {% if dept.is_emergency %}
+                <span class="badge badge-emergency">Emergency</span>
+              {% endif %}
+              {% if dept.primary_location %}
+                <span class="badge {% if dept.primary_location.is_wheelchair_accessible %}badge-accessible{% endif %}">
+                  Floor {{ dept.primary_location.floor.floor_number }}
+                </span>
+              {% endif %}
+            </div>
+            <h3 style="margin-top: 0.5rem; margin-bottom: 0.25rem;">{{ dept.name }}</h3>
+            <p style="margin: 0; font-size: 0.94rem; color: var(--text-navy-muted);">{{ dept.description }}</p>
+          </div>
+          <a
+            class="btn {% if dept.is_emergency %}btn-emergency{% else %}btn-primary{% endif %} home-dept-go"
+            href="{% url 'core:navigate' %}?dest_dept={{ dept.pk }}"
+            data-dept-id="{{ dept.pk }}"
+          >
+            Navigate to {{ dept.name }}
+          </a>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/home.js' %}"></script>
+{% endblock %}

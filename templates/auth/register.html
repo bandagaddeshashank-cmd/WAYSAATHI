@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block title %}Create Account — WAYSAATHI{% endblock %}
+
+{% block content %}
+<div style="max-width: 520px; margin: 1.5rem auto;">
+  <div class="card">
+    <h1>Create Patient Account</h1>
+    <p>Save frequently visited departments and set default wheelchair or voice navigation preferences.</p>
+
+    {% if error %}
+      <div class="alert alert-emergency" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{% url 'accounts:register' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+
+      <div class="field-group">
+        <label class="field-label" for="reg_username">Username</label>
+        <input id="reg_username" name="username" type="text" class="input-control" required value="{{ form_data.username }}" autocomplete="username">
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="reg_email">Email (Optional)</label>
+        <input id="reg_email" name="email" type="email" class="input-control" value="{{ form_data.email }}" autocomplete="email">
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="reg_password">Password</label>
+        <input id="reg_password" name="password" type="password" class="input-control" required autocomplete="new-password">
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="reg_password_confirm">Confirm Password</label>
+        <input id="reg_password_confirm" name="password_confirm" type="password" class="input-control" required autocomplete="new-password">
+      </div>
+
+      <label class="toggle-card" for="reg_wheelchair">
+        <span>
+          <strong>Default to Wheelchair-Accessible Routes</strong><br>
+          <small>Automatically exclude stairs when planning routes</small>
+        </span>
+        <input id="reg_wheelchair" type="checkbox" name="prefers_wheelchair" value="1" {% if form_data.prefers_wheelchair %}checked{% endif %}>
+      </label>
+
+      <label class="toggle-card" for="reg_voice" style="border-color: var(--border-strong); background: var(--bg-surface-soft);">
+        <span>
+          <strong>Default to Voice Navigation</strong><br>
+          <small>Read step-by-step directions aloud automatically</small>
+        </span>
+        <input id="reg_voice" type="checkbox" name="prefers_voice" value="1" {% if form_data.prefers_voice %}checked{% endif %}>
+      </label>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Create Account</button>
+    </form>
+
+    <p style="margin-top: 1rem; margin-bottom: 0; font-size: 0.95rem;">
+      Already have an account? <a href="{% url 'accounts:login' %}">Sign in</a>.
+    </p>
+  </div>
+</div>
+{% endblock %}
